@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GrupoPTM · Mejorador de Imágenes</title>
+<style>
+  :root {
+    --navy: #1a2744;
+    --bone: #f5f0e8;
+    --copper: #b87333;
+    --teal: #2a7c7c;
+    --white: #ffffff;
+    --gray: #6b7280;
+    --light: #f9f7f4;
+    --border: #e5e0d8;
+    --success: #16a34a;
+    --error: #dc2626;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--light);
+    color: var(--navy);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--navy);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  header h1 {
+    color: var(--white);
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  header span {
+    color: var(--copper);
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: rgba(184,115,51,0.15);
+    padding: 0.2rem 0.6rem;
+    border-radius: 99px;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .card h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--navy);
+    margin-bottom: 0.5rem;
+  }
+
+  .card p {
+    font-size: 0.875rem;
+    color: var(--gray);
+    margin-bottom: 1.5rem;
+  }
+
+  /* Mode selector */
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .mode-btn {
+    border: 2px solid var(--border);
+    background: var(--white);
+    border-radius: 10px;
+    padding: 1rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+
+  .mode-btn:hover {
+    border-color: var(--teal);
+  }
+
+  .mode-btn.active {
+    border-color: var(--teal);
+    background: rgba(42,124,124,0.05);
+  }
+
+  .mode-btn .icon { font-size: 1.5rem; margin-bottom: 0.4rem; display: block; }
+  .mode-btn .label { font-size: 0.875rem; font-weight: 600; color: var(--navy); display: block; }
+  .mode-btn .desc { font-size: 0.75rem; color: var(--gray); display: block; margin-top: 0.2rem; }
+
+  /* Drop zone */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--light);
+  }
+
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--teal);
+    background: rgba(42,124,124,0.04);
+  }
+
+  .dropzone .dz-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+  .dropzone h3 { font-size: 1rem; color: var(--navy); margin-bottom: 0.4rem; }
+  .dropzone p { font-size: 0.8rem; color: var(--gray); }
+
+  #fileInput { display: none; }
+
+  /* Preview grid */
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+
+  .preview-item {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--border);
+    aspect-ratio: 4/3;
+  }
+
+  .preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .preview-item .remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    cursor: pointer;
+    font-size: 0.7rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .preview-item .filename {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    font-size: 0.65rem;
+    padding: 0.25rem 0.4rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Submit button */
+  .btn-submit {
+    width: 100%;
+    padding: 0.9rem;
+    background: var(--teal);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 1.25rem;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .btn-submit:hover { background: #236868; }
+  .btn-submit:disabled { background: var(--gray); cursor: not-allowed; }
+
+  /* Progress */
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 99px;
+    margin-top: 1rem;
+    overflow: hidden;
+    display: none;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--teal);
+    border-radius: 99px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+
+  .status-msg {
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--gray);
+    margin-top: 0.5rem;
+    display: none;
+  }
+
+  /* Results */
+  .results-section { display: none; }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+
+  .results-header h2 { font-size: 1rem; font-weight: 600; }
+
+  .btn-download-all {
+    background: var(--copper);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .btn-download-all:hover { background: #9a612a; }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+
+  .result-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--white);
+  }
+
+  .result-card.error {
+    border-color: var(--error);
+    background: #fef2f2;
+  }
+
+  .compare-container {
+    position: relative;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+    background: var(--border);
+    cursor: col-resize;
+    user-select: none;
+  }
+
+  .compare-container img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .compare-container .img-after {
+    clip-path: inset(0 50% 0 0);
+  }
+
+  .compare-divider {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2px;
+    height: 100%;
+    background: white;
+    transform: translateX(-50%);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .compare-handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    background: white;
+    border-radius: 50%;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    pointer-events: none;
+  }
+
+  .compare-labels {
+    position: absolute;
+    bottom: 8px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 8px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .compare-labels span {
+    background: rgba(0,0,0,0.55);
+    color: white;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .result-actions {
+    padding: 0.75rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .btn-dl {
+    flex: 1;
+    background: var(--navy);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    display: block;
+    transition: background 0.15s;
+  }
+
+  .btn-dl:hover { background: #131d38; }
+
+  .error-msg {
+    padding: 1rem;
+    font-size: 0.8rem;
+    color: var(--error);
+  }
+
+  .counter-badge {
+    font-size: 0.75rem;
+    background: var(--teal);
+    color: white;
+    padding: 0.15rem 0.5rem;
+    border-radius: 99px;
+    margin-left: 0.5rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>GrupoPTM · Mejorador de Imágenes</h1>
+  <span>Real Estate</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Modo de mejora</h2>
+    <p>Selecciona el tipo de procesamiento para tus fotos de propiedades</p>
+
+    <div class="modes">
+      <button class="mode-btn active" data-mode="upscale" onclick="selectMode(this)">
+        <span class="icon">🔍</span>
+        <span class="label">Superresolución</span>
+        <span class="desc">Aumenta resolución 4x. Ideal para fotos de teléfono.</span>
+      </button>
+      <button class="mode-btn" data-mode="upscale_faces" onclick="selectMode(this)">
+        <span class="icon">🏡</span>
+        <span class="label">Exteriores + Personas</span>
+        <span class="desc">Superresolución con mejora de rostros incluida.</span>
+      </button>
+      <button class="mode-btn" data-mode="restore" onclick="selectMode(this)">
+        <span class="icon">✨</span>
+        <span class="label">Restauración</span>
+        <span class="desc">Mejora fotos con baja calidad, ruido o blur.</span>
+      </button>
+    </div>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="dz-icon">📸</div>
+      <h3>Arrastra tus fotos aquí</h3>
+      <p>O haz clic para seleccionar · Máximo 20 imágenes · JPG, PNG, WEBP</p>
+    </div>
+    <input type="file" id="fileInput" multiple accept="image/*">
+
+    <div class="preview-grid" id="previewGrid"></div>
+
+    <button class="btn-submit" id="submitBtn" onclick="processImages()" disabled>
+      <span>⚡</span>
+      <span id="submitLabel">Mejorar imágenes</span>
+    </button>
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <p class="status-msg" id="statusMsg">Procesando...</p>
+  </div>
+
+  <div class="results-section" id="resultsSection">
+    <div class="card">
+      <div class="results-header">
+        <h2>Resultados <span class="counter-badge" id="resultCounter">0</span></h2>
+        <button class="btn-download-all" onclick="downloadAll()">⬇ Descargar todo</button>
+      </div>
+      <div class="results-grid" id="resultsGrid"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let selectedFiles = [];
+let selectedMode = 'upscale';
+let processedResults = [];
+
+function selectMode(btn) {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedMode = btn.dataset.mode;
+}
+
+// Drag and drop
+const dropzone = document.getElementById('dropzone');
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  addFiles([...e.dataTransfer.files]);
+});
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  addFiles([...e.target.files]);
+});
+
+function addFiles(files) {
+  const imageFiles = files.filter(f => f.type.startsWith('image/'));
+  const remaining = 20 - selectedFiles.length;
+  selectedFiles = [...selectedFiles, ...imageFiles.slice(0, remaining)];
+  renderPreview();
+  document.getElementById('submitBtn').disabled = selectedFiles.length === 0;
+  document.getElementById('submitLabel').textContent = 
+    `Mejorar ${selectedFiles.length} imagen${selectedFiles.length !== 1 ? 'es' : ''}`;
+}
+
+function removeFile(index) {
+  selectedFiles.splice(index, 1);
+  renderPreview();
+  document.getElementById('submitBtn').disabled = selectedFiles.length === 0;
+  document.getElementById('submitLabel').textContent = 
+    selectedFiles.length === 0 ? 'Mejorar imágenes' :
+    `Mejorar ${selectedFiles.length} imagen${selectedFiles.length !== 1 ? 'es' : ''}`;
+}
+
+function renderPreview() {
+  const grid = document.getElementById('previewGrid');
+  grid.innerHTML = '';
+  selectedFiles.forEach((file, i) => {
+    const url = URL.createObjectURL(file);
+    const div = document.createElement('div');
+    div.className = 'preview-item';
+    div.innerHTML = `
+      <img src="${url}" alt="${file.name}">
+      <button class="remove-btn" onclick="removeFile(${i})">✕</button>
+      <div class="filename">${file.name}</div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+async function processImages() {
+  if (selectedFiles.length === 0) return;
+
+  const btn = document.getElementById('submitBtn');
+  const progressBar = document.getElementById('progressBar');
+  const progressFill = document.getElementById('progressFill');
+  const statusMsg = document.getElementById('statusMsg');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳</span><span>Procesando...</span>';
+  progressBar.style.display = 'block';
+  statusMsg.style.display = 'block';
+
+  // Animate progress bar
+  let progress = 0;
+  const interval = setInterval(() => {
+    progress = Math.min(progress + 2, 90);
+    progressFill.style.width = progress + '%';
+    statusMsg.textContent = `Procesando con IA... ${Math.round(progress)}%`;
+  }, 800);
+
+  const formData = new FormData();
+  selectedFiles.forEach(file => formData.append('files', file));
+  formData.append('mode', selectedMode);
+
+  try {
+    const response = await fetch('/enhance', {
+      method: 'POST',
+      body: formData
+    });
+
+    clearInterval(interval);
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || 'Error en el servidor');
+    }
+
+    const data = await response.json();
+    progressFill.style.width = '100%';
+    statusMsg.textContent = `✅ ${data.success} de ${data.total} imágenes mejoradas`;
+
+    processedResults = data.results;
+    renderResults(data.results);
+
+  } catch (error) {
+    clearInterval(interval);
+    progressFill.style.width = '100%';
+    progressFill.style.background = '#dc2626';
+    statusMsg.textContent = '❌ Error: ' + error.message;
+    statusMsg.style.color = '#dc2626';
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>⚡</span><span>Mejorar más imágenes</span>';
+}
+
+function renderResults(results) {
+  const section = document.getElementById('resultsSection');
+  const grid = document.getElementById('resultsGrid');
+  const counter = document.getElementById('resultCounter');
+
+  section.style.display = 'block';
+  counter.textContent = results.filter(r => r.success).length;
+  grid.innerHTML = '';
+
+  results.forEach((result, index) => {
+    const card = document.createElement('div');
+    card.className = 'result-card' + (result.success ? '' : ' error');
+
+    if (result.success) {
+      // Get original file for comparison
+      const originalFile = selectedFiles[index];
+      const originalUrl = originalFile ? URL.createObjectURL(originalFile) : '';
+      const enhancedUrl = result.enhanced;
+
+      card.innerHTML = `
+        <div class="compare-container" id="compare-${index}">
+          <img src="${originalUrl}" alt="Original" class="img-before">
+          <img src="${enhancedUrl}" alt="Mejorada" class="img-after" id="after-${index}">
+          <div class="compare-divider" id="divider-${index}"></div>
+          <div class="compare-handle">↔</div>
+          <div class="compare-labels">
+            <span>Original</span>
+            <span>Mejorada</span>
+          </div>
+        </div>
+        <div class="result-actions">
+          <a href="${enhancedUrl}" download class="btn-dl">⬇ Descargar</a>
+        </div>
+      `;
+
+      // Add drag comparison
+      const container = card.querySelector(`#compare-${index}`);
+      setupComparison(container, index);
+    } else {
+      card.innerHTML = `<div class="error-msg">❌ Error procesando imagen: ${result.error}</div>`;
+    }
+
+    grid.appendChild(card);
+  });
+
+  section.scrollIntoView({ behavior: 'smooth' });
+}
+
+function setupComparison(container, index) {
+  let dragging = false;
+
+  const updateClip = (x) => {
+    const rect = container.getBoundingClientRect();
+    const pct = Math.min(Math.max((x - rect.left) / rect.width, 0), 1);
+    const after = container.querySelector('.img-after');
+    const divider = container.querySelector('.compare-divider');
+    const handle = container.querySelector('.compare-handle');
+    after.style.clipPath = `inset(0 ${(1 - pct) * 100}% 0 0)`;
+    divider.style.left = (pct * 100) + '%';
+    handle.style.left = (pct * 100) + '%';
+  };
+
+  container.addEventListener('mousedown', () => dragging = true);
+  window.addEventListener('mouseup', () => dragging = false);
+  container.addEventListener('mousemove', e => { if (dragging) updateClip(e.clientX); });
+  container.addEventListener('click', e => updateClip(e.clientX));
+
+  container.addEventListener('touchstart', () => dragging = true);
+  window.addEventListener('touchend', () => dragging = false);
+  container.addEventListener('touchmove', e => {
+    if (dragging) updateClip(e.touches[0].clientX);
+  });
+}
+
+function downloadAll() {
+  processedResults.filter(r => r.success).forEach((result, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = result.enhanced;
+      a.download = `enhanced_${i + 1}.jpg`;
+      a.click();
+    }, i * 500);
+  });
+}
+</script>
+</body>
+</html>
